@@ -26,7 +26,7 @@ Use it [online](https://tsubakikamado.github.io/derrumbe/), or download [`index.
 
 The analysis is the simplified Bishop method. It tries several thousand circles, takes the weakest and improves it. The water table follows Dupuit's equation over a watertight base, with rain soaking in from above.
 
-Results against published ones. `node --test` checks these, and seven more slopes against [PySlope](https://github.com/JesseBonanno/PySlope):
+Results against published ones. `node --test` checks these, and six more slopes against [PySlope](https://github.com/JesseBonanno/PySlope):
 
 | Case | Published | Derrumbe |
 |---|---|---|
