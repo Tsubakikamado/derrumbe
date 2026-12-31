@@ -12,7 +12,7 @@
       ground: 'El terreno', layer: (i, n) => (n === 1 ? 'Todo' : i === 0 ? 'Capa de arriba' : i === n - 1 ? 'Capa de abajo' : 'Capa del medio'), addLayer: 'Añadir una capa debajo', removeLayer: 'Quitar esta capa', c: 'Cohesión c (kPa)', phi: 'Rozamiento φ (°)', gamma: 'Peso γ (kN/m³)',
       soils: { sand: 'Arena', gravel: 'Grava', silt: 'Limo', clay: 'Arcilla firme', soft: 'Arcilla blanda', rock: 'Roca alterada' },
       show: 'Ver las rebanadas del cálculo', auto: 'Que se caiga cuando F baje de 1', undo: 'Deshacer', share: 'Copiar enlace', copied: 'Enlace copiado.', notCopied: 'Copia la dirección de la página: ya lleva tu talud.', lang: 'English',
-      hint: 'Mueve los puntos blancos, el nivel del agua (azul), las capas y el edificio. Un doble clic en un punto lo quita.', warn: 'Es para aprender. No sirve para proyectar ni para saber si un talud de verdad es seguro.', method: 'Método de Bishop simplificado, buscando el círculo más débil. La caída es una simulación para verla, no una predicción.',
+      hint: 'Mueve los puntos blancos, el nivel del agua (azul), las capas y el edificio. Un doble clic en un punto lo quita.', toy: 'Para probar y aprender. No es para calcular proyectos.', warn: 'Esto es para probar y aprender. No lo uses para calcular proyectos ni para saber si un talud de verdad es seguro: eso le toca a un técnico, con ensayos del terreno.', method: 'Método de Bishop simplificado, buscando el círculo más débil. La caída es una simulación para verla, no una predicción.',
       canvas: (F) => `Corte del terreno. Factor de seguridad ${F}.`,
     },
     en: {
@@ -26,7 +26,7 @@
       ground: 'The ground', layer: (i, n) => (n === 1 ? 'All of it' : i === 0 ? 'Top layer' : i === n - 1 ? 'Bottom layer' : 'Middle layer'), addLayer: 'Add a layer below', removeLayer: 'Remove this layer', c: 'Cohesion c (kPa)', phi: 'Friction φ (°)', gamma: 'Weight γ (kN/m³)',
       soils: { sand: 'Sand', gravel: 'Gravel', silt: 'Silt', clay: 'Firm clay', soft: 'Soft clay', rock: 'Weathered rock' },
       show: 'Show the slices of the analysis', auto: 'Let it fall when F drops below 1', undo: 'Undo', share: 'Copy link', copied: 'Link copied.', notCopied: 'Copy the address of the page: your slope is in it.', lang: 'Español',
-      hint: 'Move the white points, the water level (blue), the layers and the building. Double-click a point to remove it.', warn: 'For learning. It cannot tell you whether a real slope is safe, nor design one.', method: 'Simplified Bishop method, searching for the weakest circle. The fall is a simulation to look at, not a prediction.',
+      hint: 'Move the white points, the water level (blue), the layers and the building. Double-click a point to remove it.', toy: 'For playing and learning. Not for real projects.', warn: 'This is for playing and learning. Do not use it to design anything or to judge whether a real slope is safe: that takes a qualified engineer and tests of the ground.', method: 'Simplified Bishop method, searching for the weakest circle. The fall is a simulation to look at, not a prediction.',
       canvas: (F) => `Section through the ground. Factor of safety ${F}.`,
     },
   };

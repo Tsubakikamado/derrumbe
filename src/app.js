@@ -164,8 +164,9 @@
   function panel() {
     const t = w(), focus = document.activeElement?.id, top = $('side').scrollTop;
     document.documentElement.lang = lang;
-    $('way').textContent = matchMedia('(pointer: coarse)').matches ? t.wayTouch : t.way; $('gname').textContent = t.F; $('lpush').textContent = t.push; $('lhold').textContent = t.hold; $('back').textContent = t.back; $('go').textContent = t.go;
+    $('way').textContent = matchMedia('(pointer: coarse)').matches ? t.wayTouch : t.way; $('toy').textContent = t.toy; $('gname').textContent = t.F; $('lpush').textContent = t.push; $('lhold').textContent = t.hold; $('back').textContent = t.back; $('go').textContent = t.go;
     $('side').replaceChildren(
+      el('p', { className: 'note strong', style: 'margin:0 0 20px' }, t.warn),
       el('h2', {}, t.change),
       range('rain', t.rain, RAIN.reduce((b, v, i) => (Math.abs(v - site.rain) < Math.abs(RAIN[b] - site.rain) ? i : b), 0), 4, (v) => t.rains[v], (v) => { site.rain = RAIN[v]; }),
       range('floors', t.building, site.floors, 8, t.floors, (v) => { site.floors = v; }),
@@ -181,7 +182,7 @@
       el('label', { className: 'check', style: 'margin-top:22px' }, el('input', { id: 'show', type: 'checkbox', checked: slices, onchange: (e) => { slices = e.target.checked; } }), t.show),
       el('label', { className: 'check' }, el('input', { id: 'auto', type: 'checkbox', checked: auto, onchange: (e) => { auto = e.target.checked; waiting = 0; } }), t.auto),
       el('div', { className: 'row', style: 'margin-top:8px' }, el('button', { id: 'undo', disabled: !past.length, onclick: undo }, t.undo), el('button', { onclick: share }, t.share), el('button', { id: 'lang', lang: lang === 'es' ? 'en' : 'es', onclick: () => { lang = lang === 'es' ? 'en' : 'es'; try { localStorage.setItem('derrumbe-lang', lang); } catch { /* fine */ } panel(); gauge(); } }, t.lang)),
-      el('p', { className: 'note', style: 'margin-top:16px' }, t.hint), el('p', { className: 'note' }, t.method), el('p', { className: 'note strong' }, t.warn));
+      el('p', { className: 'note', style: 'margin-top:16px' }, t.hint), el('p', { className: 'note' }, t.method));
     $('side').scrollTop = top; if (focus) $(focus)?.focus({ preventScroll: true });
   }
   const swatches = {}; function swatch(kind) { if (swatches[kind]) return swatches[kind]; const c = document.createElement('canvas'); c.width = c.height = 72; const g = c.getContext('2d'); g.fillStyle = view.pattern(kind); g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, 72, 72); return (swatches[kind] = c.toDataURL()); }

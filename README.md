@@ -2,6 +2,9 @@
 
 Draw a slope, make it rain and see whether it holds.
 
+> [!WARNING]
+> This is a toy for playing and learning. **Do not use it for real projects**, for calculations that matter, or to judge whether a real slope is safe. That takes a qualified engineer and tests of the ground.
+
 ![Rain raises the water table until the slope slides and takes the house with it](docs/slide.gif)
 
 *Derrumbe* is Spanish for a landslide. The number in the corner is the factor of safety: what holds the ground up divided by what pushes it down. It changes while you draw, and when it drops below 1 the ground comes down.
@@ -20,13 +23,11 @@ Use it [online](https://tsubakikamado.github.io/derrumbe/), or download [`index.
 - **Type a height and an angle** to check a textbook exercise.
 - **Copy the link** to share your slope.
 
-> For learning. It cannot tell you whether a real slope is safe, and it is not a design tool.
-
 ## How it works
 
 The analysis is the simplified Bishop method. It tries several thousand circles, takes the weakest and improves it. The water table follows Dupuit's equation over a watertight base, with rain soaking in from above.
 
-Results against published ones. `node --test` checks these, and six more slopes against [PySlope](https://github.com/JesseBonanno/PySlope):
+It gets close to the published results in the simple cases below, which does not make it a design tool. `node --test` checks these, and six more slopes against [PySlope](https://github.com/JesseBonanno/PySlope):
 
 | Case | Published | Derrumbe |
 |---|---|---|
