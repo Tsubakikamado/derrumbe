@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<!-- Derrumbe, MIT licence. This file is built from src/. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<meta name="description" content="Draw a slope, make it rain and see whether it holds.">
+<title>Derrumbe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23a8cada'/%3E%3Cpath d='M0 13h5l5-8h6v8a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z' fill='%23b9714d'/%3E%3Cpath d='M4 13q7 1 8-8' stroke='%23c8321f' stroke-width='1.6' fill='none'/%3E%3C/svg%3E">
+<style>:root { --ink: #1f2a30; --quiet: #55626a; --rule: #cfd6d9; --slip: #c8321f; --face: Bahnschrift, "DIN Alternate", "Barlow Semi Condensed", "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; color: var(--ink); font: 15px/1.4 var(--face); background: #fff; }
+button, input, select { font: inherit; color: inherit; }
+h1, h2, p { margin: 0; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 336px; height: 100%; }
+#stage { position: relative; overflow: hidden; background: #a8cada; min-height: 0; }
+#earth { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline: none; }
+#top { position: absolute; left: 24px; top: 18px; pointer-events: none; }
+#top h1 { font-size: 34px; line-height: 1; font-weight: 700; }
+#top p { margin-top: 5px; font-size: 16px; }
+#stage.grey #top { color: #fff; }
+#gauge { position: absolute; right: 22px; top: 18px; width: 226px; padding: 13px 16px 15px; background: #fffffff0; border-radius: 6px; pointer-events: none; }
+#gname { font-size: 14px; }
+#fvalue { font-size: 62px; line-height: 1.16; font-weight: 700; font-variant-numeric: tabular-nums; }
+#fstate { font-size: 17px; font-weight: 700; min-height: 1.4em; }
+#gauge[data-s=fall] #fvalue, #gauge[data-s=fall] #fstate, #gauge[data-s=edge] #fstate { color: #b32415; }
+#gauge[data-s=safe] #fstate { color: #1f6b3a; }
+#gauge[data-s=none] #fvalue { color: #8b979d; }
+#bars { display: grid; grid-template-columns: auto 1fr; gap: 5px 9px; align-items: center; margin-top: 9px; font-size: 13.5px; }
+#bars i { height: 11px; background: #e3e8ea; display: block; }
+#bars b { display: block; height: 100%; width: 0; }
+#push { background: var(--slip); } #hold { background: #2f7d4c; }
+#fell { position: absolute; left: 24px; top: 96px; display: grid; gap: 12px; padding: 14px 18px 16px; width: 376px; background: #fff; border-radius: 6px; box-shadow: 0 6px 26px #0005; max-width: calc(100% - 24px); }
+#fell strong { display: block; font-size: 19px; } #fell span { color: var(--quiet); }
+
+#side { overflow-y: auto; padding: 18px 20px 26px; border-left: 1px solid var(--rule); }
+#side h2 { font-size: 18px; margin: 26px 0 9px; } #side h2:first-child { margin-top: 0; }
+button { min-height: 38px; padding: 6px 13px; border: 1px solid #8d999f; border-radius: 5px; background: #fff; cursor: pointer; }
+button:hover { background: #edf1f2; } button:disabled { opacity: .45; cursor: default; }
+#go, .main { background: var(--ink); border-color: var(--ink); color: #fff; } #go:hover, .main:hover { background: #38474f; }
+:focus-visible { outline: 3px solid #1b6fd8; outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+#fell .row { flex-wrap: nowrap; } #fell button { white-space: nowrap; }
+.tries { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; } .tries button { text-align: left; line-height: 1.2; padding: 8px 11px; }
+.slide { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-bottom: 12px; } .slide output { font-weight: 700; } .slide input { grid-column: 1 / -1; width: 100%; height: 26px; margin: 0; accent-color: var(--ink); }
+label.check { display: flex; gap: 10px; align-items: center; min-height: 34px; } input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--ink); flex: none; margin: 0; }
+.soil { padding: 11px 0 13px; border-top: 1px solid var(--rule); } .soil:first-of-type { border-top: 0; padding-top: 0; }
+.soil .head { display: grid; grid-template-columns: 24px 1fr; gap: 9px; align-items: end; } .soil .chip { height: 38px; border: 1px solid var(--ink); border-radius: 4px; }
+label.up { display: block; font-size: 13.5px; } label.up > :is(input, select) { display: block; width: 100%; height: 38px; margin-top: 3px; padding: 0 8px; border: 1px solid #8d999f; border-radius: 5px; background: #fff; font-size: 15px; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; align-items: end; } .own { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 10px; align-items: end; }
+.link { border: 0; background: none; padding: 6px 0; min-height: 32px; text-decoration: underline; text-underline-offset: 3px; } .link:hover { background: none; text-decoration-thickness: 2px; }
+.note { color: var(--quiet); font-size: 13.5px; margin: 8px 0; } .note.strong { color: var(--ink); font-weight: 700; }
+#toast { position: fixed; left: 50%; bottom: 22px; translate: -50% 16px; opacity: 0; pointer-events: none; padding: 10px 16px; border-radius: 6px; background: var(--ink); color: #fff; transition: .2s; } #toast.on { opacity: 1; translate: -50% 0; }
+
+@media (max-width: 860px) {
+  html, body { height: auto; } main { display: block; height: auto; }
+  #stage { position: sticky; top: 0; z-index: 2; height: 54vh; height: 54svh; }
+  #side { border-left: 0; overflow: visible; }
+  #top { left: 14px; top: 10px; } #top h1 { font-size: 24px; } #top p { font-size: 13px; max-width: 150px; }
+  #gauge { right: 10px; top: 10px; width: 160px; padding: 8px 11px 10px; } #gname { font-size: 12px; } #fvalue { font-size: 40px; } #fstate { font-size: 14px; } #bars { font-size: 12px; margin-top: 5px; } #bars i { height: 8px; }
+  #fell { left: 10px; top: auto; bottom: 10px; gap: 9px; width: calc(100% - 20px); padding: 11px 13px; } #fell button { flex: 1; padding: 6px 8px; } #fell strong { font-size: 16px; } #fell span { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <canvas id="earth" tabindex="-1" role="img"></canvas>
+    <div id="top"><h1>Derrumbe</h1><p id="way"></p></div>
+    <section id="gauge" aria-live="off"><p id="gname"></p><p id="fvalue"></p><p id="fstate"></p>
+      <div id="bars"><span id="lpush"></span><i><b id="push"></b></i><span id="lhold"></span><i><b id="hold"></b></i></div></section>
+    <div id="fell" role="status" hidden><div><strong id="fellf"></strong><span id="fellhow"></span></div><div class="row"><button id="back"></button><button id="go"></button></div></div>
+  </div>
+  <aside id="side"></aside>
+</main>
+<div id="toast" role="status"></div>
+<script>// Will the slope hold? Simplified Bishop method over circular surfaces, and the water inside the ground.
+// Units are metres, kPa, kN/m³ and degrees. Touches no page, so it can be tested with Node.
+(function (root) {
+  'use strict';
+  const WATER = 9.81, RAD = Math.PI / 180;
+
+  // Height at x of a line of points sorted by x.
+  function heightAt(points, x) {
+    if (x <= points[0][0]) return points[0][1];
+    for (let i = 1; i < points.length; i++) if (x <= points[i][0]) { const [a, b] = points[i - 1], [c, d] = points[i]; return c === a ? d : b + (d - b) * (x - a) / (c - a); }
+    return points[points.length - 1][1];
+  }
+
+  // The section cut into thin columns, which is what everything else works with.
+  // site: { width, ground: [[x,y]…], lines: [[[x,y]…]…] tops of layer 2, 3…, soils: [{ c, phi, gamma }…], load: { x, width, q } | null }
+  function section(site, n = 480) {
+    const dx = site.width / n, g = new Float64Array(n + 1), q = new Float64Array(n + 1), h = new Float64Array(n + 1), tops = site.soils.map(() => new Float64Array(n + 1));
+    for (let i = 0; i <= n; i++) {
+      const x = i * dx;
+      g[i] = Math.max(0, heightAt(site.ground, x));
+      let above = tops[0][i] = g[i];
+      for (let k = 1; k < tops.length; k++) above = tops[k][i] = Math.max(0, Math.min(above, heightAt(site.lines[k - 1], x)));
+      if (site.load && Math.abs(x - site.load.x) <= site.load.width / 2) q[i] = site.load.q;
+    }
+    return { n, dx, g, q, h, tops, width: site.width, soils: site.soils.map((s) => ({ c: s.c, tan: Math.tan(s.phi * RAD), gamma: s.gamma })) };
+  }
+
+  // Water table: steady flow over a watertight base (Dupuit), with rain soaking in from above. Where it would come
+  // out of the ground, or into a drain, it is held at that height. rain is the inflow divided by the permeability.
+  function water(sec, { left, right, rain = 0, drain = null }) {
+    const m = 120, d = sec.width / m, top = new Float64Array(m + 1), H = new Float64Array(m + 1), step = sec.n / m;
+    for (let i = 0; i <= m; i++) {
+      let t = sec.g[Math.round(i * step)];
+      const x = i * d;
+      if (drain && x >= drain[0][0] && x <= drain[1][0]) t = Math.min(t, Math.max(0, heightAt(drain, x)));
+      top[i] = t * t;
+    }
+    H[0] = Math.min(top[0], left * left); H[m] = Math.min(top[m], right * right);
+    for (let i = 1; i < m; i++) H[i] = Math.min(top[i], H[0] + (H[m] - H[0]) * i / m);
+    const push = 2 * rain * d * d;
+    for (let k = 0; k < 900; k++) {
+      let most = 0;
+      for (let i = 1; i < m; i++) { const v = Math.min(top[i], Math.max(0, H[i] + 1.93 * ((H[i - 1] + H[i + 1] + push) / 2 - H[i]))), e = Math.abs(v - H[i]); H[i] = v; if (e > most) most = e; }
+      if (most < 1e-4) break;
+    }
+    const h = new Float64Array(sec.n + 1);
+    for (let i = 0; i <= sec.n; i++) { const t = i / step, a = Math.min(m - 1, Math.floor(t)); h[i] = Math.min(sec.g[i], Math.sqrt(H[a]) + (Math.sqrt(H[a + 1]) - Math.sqrt(H[a])) * (t - a)); }
+    return h;
+  }
+
+  // One circle through (x1, y1) and (x2, y2) that dips `sag` below the straight line between them.
+  function circle(x1, y1, x2, y2, sag) {
+    const dx = x2 - x1, dy = y2 - y1, chord = Math.hypot(dx, dy), r = (chord * chord / 4 + sag * sag) / (2 * sag);
+    const nx = -dy / chord, ny = dx / chord, up = ny >= 0 ? 1 : -1;
+    return { cx: (x1 + x2) / 2 + up * nx * (r - sag), cy: (y1 + y2) / 2 + up * ny * (r - sag), r };
+  }
+
+  // Factor of safety of the ground above a circle between x1 and x2, or null when the circle makes no sense.
+  // sec.h is the water table. detail: also give back the slices.
+  const S = 100, up = new Float64Array(S), mob = new Float64Array(S), sinA = new Float64Array(S), cosA = new Float64Array(S), tanP = new Float64Array(S);
+  function bishop(sec, c, x1, x2, slices = 24, detail = false) {
+    const { dx, g, h, q, tops, soils, n } = sec, b = (x2 - x1) / slices, last = soils.length - 1, list = detail ? [] : null;
+    let drive = 0, thick = 0, turn = Math.asin(Math.max(-1, Math.min(1, (x1 - c.cx) / c.r)));
+    for (let i = 0; i < slices; i++) {
+      const x = x1 + (i + 0.5) * b, s = (x - c.cx) / c.r;
+      if (s <= -0.985 || s >= 0.985) return null;
+      // near the top the arc is almost vertical, so its true length is used instead of width / cosine
+      const next = Math.asin(Math.max(-1, Math.min(1, (x1 + (i + 1) * b - c.cx) / c.r))), cs = b / (c.r * (next - turn));
+      turn = next;
+      const y = c.cy - c.r * Math.sqrt(1 - s * s), t = x / dx, j = t >= n ? n - 1 : Math.floor(t), f = t - j, top = g[j] + (g[j + 1] - g[j]) * f;
+      if (y < 0 || y > top + 0.02) return null;
+      if (top - y > thick) thick = top - y;
+      let w = 0, k = 0, a = top;
+      for (; k <= last; k++) { const under = k < last ? tops[k + 1][j] + (tops[k + 1][j + 1] - tops[k + 1][j]) * f : -1; if (under <= y) { w += (a - y) * soils[k].gamma; break; } w += (a - under) * soils[k].gamma; a = under; }
+      const soil = soils[k], load = q[Math.round(t)], wt = h[j] + (h[j + 1] - h[j]) * f, u = wt > y ? (wt - y) * WATER : 0, W = (w + load) * b;
+      up[i] = soil.c * b + Math.max(0, W - u * b) * soil.tan; tanP[i] = soil.tan; sinA[i] = s; cosA[i] = cs; mob[i] = W * s; drive += W * s;
+      if (detail) list.push({ x, b, y, top, W, u, soil: k, sin: s, cos: cs });
+    }
+    const side = drive >= 0 ? 1 : -1; // + when it slides towards smaller x
+    drive *= side;
+    if (drive < 1e-6) return null;
+    let F = 1.2;
+    for (let k = 0; k < 40; k++) {
+      let hold = 0;
+      for (let i = 0; i < slices; i++) { const m = cosA[i] + side * sinA[i] * tanP[i] / F; hold += up[i] / (m < 0.2 ? 0.2 : m); } // below 0.2 the method breaks down at the toe
+      const next = hold / drive, e = Math.abs(next - F);
+      F = next;
+      if (!(F > 0.02)) return F >= 0 ? { F: 0.02, thick, drive, side, slices: list } : null;
+      if (e < 1e-5) break;
+    }
+    return { F, thick, drive, side, slices: list };
+  }
+
+  // The weakest circle. Tries many, then improves the best ones little by little.
+  function weakest(sec, { minThick = 0.5, fine = true, from = 0.4, to = sec.width - 0.4 } = {}) {
+    const at = (x) => { const t = x / sec.dx, j = Math.min(sec.n - 1, Math.floor(t)); return sec.g[j] + (sec.g[j + 1] - sec.g[j]) * (t - j); };
+    const N = 46, xs = [], best = [];
+    for (let i = 0; i <= N; i++) xs.push(from + (to - from) * i / N);
+    // corners of the ground matter: circles tend to come out at the foot of the slope
+    for (let i = 4; i < sec.n - 4; i++) if (i * sec.dx > from && i * sec.dx < to && Math.abs(sec.g[i + 1] - 2 * sec.g[i] + sec.g[i - 1]) > 0.12 * sec.dx) xs.push(i * sec.dx);
+    xs.sort((a, b) => a - b);
+    const ys = xs.map(at), sags = [0.08, 0.13, 0.18, 0.23, 0.29, 0.36, 0.44];
+    const seen = (x1, x2, s, slices) => {
+      if (x2 - x1 < 1 || s < 0.02 || s > 0.5 || x1 < from || x2 > to) return null;
+      const y1 = at(x1), y2 = at(x2), c = circle(x1, y1, x2, y2, s * Math.hypot(x2 - x1, y2 - y1));
+      if (c.cy < Math.max(y1, y2)) return null; // the arc would go past vertical and hang over itself
+      const r = bishop(sec, c, x1, x2, slices);
+      return r && r.thick >= minThick ? { F: r.F, x1, x2, s, c } : null;
+    };
+    for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) {
+      const rise = Math.abs(ys[i] - ys[j]), run = xs[j] - xs[i];
+      if (run < 1.2 || rise < 0.4 || rise < run * 0.06) continue;
+      for (const s of sags) {
+        const r = seen(xs[i], xs[j], s, 14);
+        if (r && (best.length < 8 || r.F < best[best.length - 1].F)) {
+          const twin = best.findIndex((b) => Math.abs(b.x1 - r.x1) < 2.5 && Math.abs(b.x2 - r.x2) < 2.5);
+          if (twin >= 0) { if (r.F < best[twin].F) best[twin] = r; } else best.push(r);
+          best.sort((a, b) => a.F - b.F);
+          if (best.length > 8) best.pop();
+        }
+      }
+    }
+    let win = null;
+    for (const start of fine ? best.slice(0, 6) : best.slice(0, 1)) {
+      let b = seen(start.x1, start.x2, start.s, 40);
+      if (!b) continue;
+      for (let d = 0.8, e = 0.05; d > 0.02; d /= 2, e /= 2) for (let again = true, k = 0; again && k < 30; k++) {
+        again = false;
+        for (const [p, q, r] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, -1], [0, 1, -1], [-1, 0, 1], [0, -1, 1], [1, 1, 0], [-1, -1, 0]]) { const t = seen(b.x1 + p * d, b.x2 + q * d, b.s + r * e, 40); if (t && t.F < b.F - 1e-6) { b = t; again = true; } }
+      }
+      if (!win || b.F < win.F) win = b;
+    }
+    if (!win) return null;
+    const full = bishop(sec, win.c, win.x1, win.x2, 40, true);
+    return full && { ...win, ...full, hold: full.F * full.drive };
+  }
+
+  // Fewer points for a line drawn by hand, without moving away from it more than `slack`.
+  function simplify(points, slack = 0.12) {
+    if (points.length < 3) return points;
+    const [a, b] = [points[0], points[points.length - 1]];
+    let far = 0, at = 0;
+    for (let i = 1; i < points.length - 1; i++) { const d = Math.abs((b[0] - a[0]) * (a[1] - points[i][1]) - (a[0] - points[i][0]) * (b[1] - a[1])) / Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > far) { far = d; at = i; } }
+    return far <= slack ? [a, b] : [...simplify(points.slice(0, at + 1), slack).slice(0, -1), ...simplify(points.slice(at), slack)];
+  }
+
+  root.Core = { WATER, heightAt, section, water, circle, bishop, weakest, simplify };
+})(typeof module === 'object' && module.exports ? module.exports : window);
+
+// The fall itself: earth as thousands of grains on a grid (material point method, MLS-MPM, with Drucker-Prager
+// plasticity, after Klar and others 2016 and Hu and others 2018). It is there to be seen. The analysis says
+// whether the slope fails; this does not predict how far a real one would travel.
+(function (root) {
+  'use strict';
+  class Slide {
+    // floor(x): what stays still. grains: [{ x, y, kind }]. kinds: [{ phi, c }] once the soil is broken.
+    constructor({ width, height, floor, grains, kinds, size = 0.5 }) {
+      this.d = size; this.nx = Math.ceil(width / size) + 1; this.ny = Math.ceil(height / size) + 3; this.width = width;
+      const n = this.n = grains.length, N = this.nx * this.ny;
+      this.x = Float64Array.from(grains, (g) => g.x); this.y = Float64Array.from(grains, (g) => g.y); this.kind = Uint8Array.from(grains, (g) => g.kind);
+      this.vx = new Float64Array(n); this.vy = new Float64Array(n);
+      this.C = new Float64Array(n * 4); this.F = new Float64Array(n * 4); this.J = new Float64Array(n);
+      for (let i = 0; i < n; i++) { this.F[i * 4] = this.F[i * 4 + 3] = 1; }
+      this.gm = new Float64Array(N); this.gx = new Float64Array(N); this.gy = new Float64Array(N);
+      const E = 4e6, nu = 0.25, rho = 1900;
+      this.mu = E / (2 * (1 + nu)); this.la = E * nu / ((1 + nu) * (1 - 2 * nu)); this.vol = size * size / 4; this.mass = rho * this.vol;
+      this.dt = 0.45 * size / (Math.sqrt(E / rho) * 1.15 + 14);
+      this.kinds = kinds.map(({ phi, c }) => { const s = Math.sin(phi * Math.PI / 180); return { a: Math.sqrt(2 / 3) * 2 * s / (3 - s), k: c * 1000 * Math.SQRT2 / (2 * this.mu), t: phi > 1 ? Math.min(0.002, c * 1000 / (Math.tan(phi * Math.PI / 180) * 2 * (this.la + this.mu)) * 0.5) : 0.0008, f: Math.max(0.12, Math.tan(phi * Math.PI / 180)) }; });
+      // which nodes are inside the still ground, and which way is out of it
+      this.solid = new Uint8Array(N); this.nX = new Float64Array(this.nx); this.nY = new Float64Array(this.nx);
+      for (let i = 0; i < this.nx; i++) { const x = i * size, s = (floor(Math.min(width, x + size / 2)) - floor(Math.max(0, x - size / 2))) / size, l = Math.hypot(1, s); this.nX[i] = -s / l; this.nY[i] = 1 / l; const f = floor(Math.min(width, x)); for (let j = 0; j < this.ny; j++) this.solid[i * this.ny + j] = j * size <= f ? 1 : 0; }
+      this.floor = floor; this.time = 0; this.speed = 0;
+      this.w = new Float64Array(6);
+    }
+    step() {
+      const { d, nx, ny, n, x, y, vx, vy, C, F, J, gm, gx, gy, mu, la, vol, mass, dt, w, kind, kinds } = this, inv = 1 / d, D = 4 * inv * inv;
+      gm.fill(0); gx.fill(0); gy.fill(0);
+      for (let p = 0; p < n; p++) {
+        const q = p * 4, px = x[p] * inv, py = y[p] * inv, i0 = Math.floor(px - 0.5), j0 = Math.floor(py - 0.5), fx = px - i0, fy = py - j0;
+        w[0] = 0.5 * (1.5 - fx) ** 2; w[1] = 0.75 - (fx - 1) ** 2; w[2] = 0.5 * (fx - 0.5) ** 2; w[3] = 0.5 * (1.5 - fy) ** 2; w[4] = 0.75 - (fy - 1) ** 2; w[5] = 0.5 * (fy - 0.5) ** 2;
+        // stretch since the last step
+        const c0 = 1 + dt * C[q], c1 = dt * C[q + 1], c2 = dt * C[q + 2], c3 = 1 + dt * C[q + 3];
+        let a = c0 * F[q] + c1 * F[q + 2], b = c0 * F[q + 1] + c1 * F[q + 3], c = c2 * F[q] + c3 * F[q + 2], e = c2 * F[q + 1] + c3 * F[q + 3];
+        // singular values: F = U diag(s0, s1) Vt
+        const E0 = (a + e) / 2, F0 = (a - e) / 2, G0 = (c + b) / 2, H0 = (c - b) / 2, Q = Math.hypot(E0, H0), R = Math.hypot(F0, G0), a1 = Math.atan2(G0, F0), a2 = Math.atan2(H0, E0), th = (a2 - a1) / 2, ph = (a2 + a1) / 2;
+        const s0 = Math.max(0.05, Q + R), s1 = Math.max(0.05, Math.abs(Q - R)), cu = Math.cos(ph), su = Math.sin(ph), cv = Math.cos(th), sv = Math.sin(th);
+        let e0 = Math.log(s0), e1 = Math.log(s1);
+        const K = kinds[kind[p]], extra = J[p] / 2;
+        e0 += extra; e1 += extra;
+        const tr = e0 + e1 - K.t, m = (e0 + e1) / 2, dev = Math.SQRT1_2 * Math.abs(e0 - e1);
+        let n0 = e0, n1 = e1;
+        if (tr >= 0) { n0 = n1 = K.t / 2; J[p] = Math.min(0.12, tr); } // pulled apart: no stress until it is pressed together again
+        else {
+          J[p] = 0;
+          const limit = K.k - (la + mu) / mu * tr * K.a, over = dev - limit;
+          if (over > 0) { const keep = dev > 1e-12 ? limit / dev : 0; n0 = m + (e0 - m) * keep; n1 = m + (e1 - m) * keep; }
+        }
+        const x0 = Math.exp(n0), x1 = Math.exp(n1);
+        F[q] = cu * x0 * cv - su * x1 * sv; F[q + 1] = -cu * x0 * sv - su * x1 * cv; F[q + 2] = su * x0 * cv + cu * x1 * sv; F[q + 3] = -su * x0 * sv + cu * x1 * cv;
+        // stress along the same directions (Kirchhoff)
+        const t0 = 2 * mu * n0 + la * (n0 + n1), t1 = 2 * mu * n1 + la * (n0 + n1), k = -dt * vol * D;
+        const sxx = (t0 * cu * cu + t1 * su * su) * k + mass * C[q], sxy = (t0 - t1) * cu * su * k, syx = sxy + mass * C[q + 2], sXY = sxy + mass * C[q + 1], syy = (t0 * su * su + t1 * cu * cu) * k + mass * C[q + 3];
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+          const at = (i0 + i) * ny + j0 + j, ww = w[i] * w[3 + j], rx = (i - fx) * d, ry = (j - fy) * d;
+          gm[at] += ww * mass; gx[at] += ww * (mass * vx[p] + sxx * rx + sXY * ry); gy[at] += ww * (mass * vy[p] + syx * rx + syy * ry);
+        }
+      }
+      const rub = this.kinds.reduce((s, k) => Math.min(s, k.f), 1);
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const at = i * ny + j, m = gm[at];
+        if (!m) continue;
+        let u = gx[at] / m, v = gy[at] / m - 9.81 * dt;
+        if (this.solid[at]) { const X = this.nX[i], Y = this.nY[i], out = u * X + v * Y; if (out < 0) { let a = u - out * X, b = v - out * Y; const l = Math.hypot(a, b), keep = l > 1e-9 ? Math.max(0, l + out * rub) / l : 0; u = a * keep; v = b * keep; } }
+        if (i < 3 && u < 0 || i > nx - 4 && u > 0) u = 0;
+        if (j < 2 && v < 0) v = 0;
+        gx[at] = u; gy[at] = v;
+      }
+      let sum = 0;
+      for (let p = 0; p < n; p++) {
+        const q = p * 4, px = x[p] * inv, py = y[p] * inv, i0 = Math.floor(px - 0.5), j0 = Math.floor(py - 0.5), fx = px - i0, fy = py - j0;
+        w[0] = 0.5 * (1.5 - fx) ** 2; w[1] = 0.75 - (fx - 1) ** 2; w[2] = 0.5 * (fx - 0.5) ** 2; w[3] = 0.5 * (1.5 - fy) ** 2; w[4] = 0.75 - (fy - 1) ** 2; w[5] = 0.5 * (fy - 0.5) ** 2;
+        let u = 0, v = 0, a = 0, b = 0, c = 0, e = 0;
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const at = (i0 + i) * ny + j0 + j, ww = w[i] * w[3 + j], U = gx[at] * ww, V = gy[at] * ww, rx = i - fx, ry = j - fy; u += U; v += V; a += U * rx; b += U * ry; c += V * rx; e += V * ry; }
+        vx[p] = u * 0.9992; vy[p] = v * 0.9992; const s = 4 * inv; C[q] = a * s; C[q + 1] = b * s; C[q + 2] = c * s; C[q + 3] = e * s;
+        x[p] = Math.min(this.width - 1.2, Math.max(1.2, x[p] + u * dt)); y[p] = Math.max(d * 1.1, Math.min((ny - 4) * d, y[p] + v * dt));
+        sum += u * u + v * v;
+      }
+      this.time += dt; this.speed = n ? Math.sqrt(sum / n) : 0;
+    }
+    // Shape of the ground once it has stopped: heights at `count` + 1 places.
+    surface(count) {
+      const w = this.width / count, top = new Float64Array(count + 1), bins = Array.from({ length: count + 1 }, () => []);
+      for (let p = 0; p < this.n; p++) { const i = Math.round(this.x[p] / w); if (i >= 0 && i <= count) bins[i].push(this.y[p]); }
+      for (let i = 0; i <= count; i++) { const f = this.floor(i * w), b = bins[i].filter((v) => v > f).sort((a, c) => a - c); top[i] = b.length > 1 ? Math.max(f, b[Math.floor(b.length * 0.97)] + this.d / 5) : f; }
+      return top;
+    }
+  }
+  root.Slide = Slide;
+})(typeof module === 'object' && module.exports ? module.exports : window);
+
+(function (root) {
+  'use strict';
+  root.Words = {
+    es: {
+      title: 'Derrumbe', way: 'Dibuja el terreno con el ratón', wayTouch: 'Dibuja el terreno con el dedo',
+      F: 'Factor de seguridad', none: 'No hay pendiente que pueda deslizar', states: { fall: 'Se cae', edge: 'Muy justa', thin: 'Aguanta, con poco margen', safe: 'Segura' },
+      push: 'Empuja', hold: 'Sujeta', moments: 'kN·m por metro',
+      fell: (F) => `Se cayó con F = ${F}`, fellHow: (m3, t) => `${m3} m³ de tierra por cada metro de ancho, unas ${t} toneladas.`, back: 'Volver a antes', go: 'Seguir con este terreno',
+      try: 'Prueba con', examples: { cut: 'Desmonte de carretera', weak: 'Ladera con capa blanda', bank: 'Terraplén sobre arcilla blanda', sand: 'Montón de arena' },
+      own: 'Talud a medida', height: 'Altura (m)', angle: 'Ángulo (°)', draw: 'Dibujar',
+      change: 'Cambia algo', rain: 'Lluvia', rains: ['nada', 'floja', 'moderada', 'fuerte', 'diluvio'], building: 'Edificio', floors: (n) => (n === 0 ? 'sin edificio' : n === 1 ? '1 planta' : `${n} plantas`), drain: 'Poner un dren',
+      ground: 'El terreno', layer: (i, n) => (n === 1 ? 'Todo' : i === 0 ? 'Capa de arriba' : i === n - 1 ? 'Capa de abajo' : 'Capa del medio'), addLayer: 'Añadir una capa debajo', removeLayer: 'Quitar esta capa', c: 'Cohesión c (kPa)', phi: 'Rozamiento φ (°)', gamma: 'Peso γ (kN/m³)',
+      soils: { sand: 'Arena', gravel: 'Grava', silt: 'Limo', clay: 'Arcilla firme', soft: 'Arcilla blanda', rock: 'Roca alterada' },
+      show: 'Ver las rebanadas del cálculo', auto: 'Que se caiga cuando F baje de 1', undo: 'Deshacer', share: 'Copiar enlace', copied: 'Enlace copiado.', notCopied: 'Copia la dirección de la página: ya lleva tu talud.', lang: 'English',
+      hint: 'Mueve los puntos blancos, el nivel del agua (azul), las capas y el edificio. Un doble clic en un punto lo quita.', warn: 'Es para aprender. No sirve para proyectar ni para saber si un talud de verdad es seguro.', method: 'Método de Bishop simplificado, buscando el círculo más débil. La caída es una simulación para verla, no una predicción.',
+      canvas: (F) => `Corte del terreno. Factor de seguridad ${F}.`,
+    },
+    en: {
+      title: 'Derrumbe', way: 'Draw the ground with the mouse', wayTouch: 'Draw the ground with your finger',
+      F: 'Factor of safety', none: 'There is no slope that could slide', states: { fall: 'It falls', edge: 'On the edge', thin: 'Holds, with little margin', safe: 'Safe' },
+      push: 'Pushes', hold: 'Holds', moments: 'kN·m per metre',
+      fell: (F) => `It fell with F = ${F}`, fellHow: (m3, t) => `${m3} m³ of earth for each metre of width, about ${t} tonnes.`, back: 'Go back', go: 'Carry on with this ground',
+      try: 'Try', examples: { cut: 'Road cutting', weak: 'Hillside with a soft layer', bank: 'Embankment on soft clay', sand: 'Heap of sand' },
+      own: 'Made to measure', height: 'Height (m)', angle: 'Angle (°)', draw: 'Draw it',
+      change: 'Change something', rain: 'Rain', rains: ['none', 'light', 'moderate', 'heavy', 'downpour'], building: 'Building', floors: (n) => (n === 0 ? 'no building' : n === 1 ? '1 floor' : `${n} floors`), drain: 'Put in a drain',
+      ground: 'The ground', layer: (i, n) => (n === 1 ? 'All of it' : i === 0 ? 'Top layer' : i === n - 1 ? 'Bottom layer' : 'Middle layer'), addLayer: 'Add a layer below', removeLayer: 'Remove this layer', c: 'Cohesion c (kPa)', phi: 'Friction φ (°)', gamma: 'Weight γ (kN/m³)',
+      soils: { sand: 'Sand', gravel: 'Gravel', silt: 'Silt', clay: 'Firm clay', soft: 'Soft clay', rock: 'Weathered rock' },
+      show: 'Show the slices of the analysis', auto: 'Let it fall when F drops below 1', undo: 'Undo', share: 'Copy link', copied: 'Link copied.', notCopied: 'Copy the address of the page: your slope is in it.', lang: 'Español',
+      hint: 'Move the white points, the water level (blue), the layers and the building. Double-click a point to remove it.', warn: 'For learning. It cannot tell you whether a real slope is safe, nor design one.', method: 'Simplified Bishop method, searching for the weakest circle. The fall is a simulation to look at, not a prediction.',
+      canvas: (F) => `Section through the ground. Factor of safety ${F}.`,
+    },
+  };
+})(window);
+
+// Draws the section. World units are metres, x to the right and y up.
+(function (root) {
+  'use strict';
+  const SOIL = { sand: ['#e3c17a', '#a97f36'], gravel: ['#bdb09c', '#75695a'], silt: ['#cfa570', '#8a6433'], clay: ['#b9714d', '#7a3f25'], soft: ['#83939a', '#4d5d66'], rock: ['#9a9184', '#5e564c'] };
+  const seeded = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const TREES = [[3.2, 1.5], [6.1, 1.1], [37.5, 1.25], [44.2, 1.6], [49.8, 1.2], [53.4, 1.7], [57.1, 1.3]];
+
+  class View {
+    constructor(canvas, width) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.width = width; this.patterns = new Map(); this.drops = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), s: 0.7 + Math.random() * 0.6 })); }
+    resize(w, h, dpr) {
+      this.w = w; this.h = h; this.dpr = dpr; this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
+      this.k = w / this.width; this.high = h / this.k; this.patterns.clear();
+    }
+    X(x) { return x * this.k; } Y(y) { return this.h - y * this.k; }
+    world(px, py) { return [px / this.k, (this.h - py) / this.k]; }
+
+    // The usual drawing signs: dots for sand, dashes for clay, and so on.
+    pattern(kind) {
+      let p = this.patterns.get(kind);
+      if (p) return p;
+      const n = 72, c = document.createElement('canvas'), d = this.dpr; c.width = c.height = n * d;
+      const g = c.getContext('2d'), r = seeded(kind.length * 7919 + 11); g.scale(d, d); g.fillStyle = SOIL[kind][0]; g.fillRect(0, 0, n, n); g.strokeStyle = g.fillStyle = SOIL[kind][1]; g.globalAlpha = 0.62; g.lineWidth = 1.2; g.lineCap = 'round';
+      const dash = (x, y, l) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke(); };
+      if (kind === 'sand') for (let i = 0; i < 46; i++) { g.beginPath(); g.arc(4 + r() * 64, 4 + r() * 64, 0.7 + r() * 0.5, 0, 7); g.fill(); }
+      else if (kind === 'gravel') for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) { g.beginPath(); g.ellipse(7 + i * 12 + r() * 4 - 2, 8 + j * 14 + r() * 4, 2.4 + r() * 2, 1.8 + r() * 1.4, r() * 3, 0, 7); g.stroke(); }
+      else if (kind === 'silt') for (let j = 0; j < 6; j++) for (let i = 0; i < 4; i++) { const x = 5 + i * 18 + (j % 2) * 8, y = 6 + j * 12; if ((i + j) % 2) dash(x, y, 6); else { g.beginPath(); g.arc(x + 3, y, 1, 0, 7); g.fill(); } }
+      else if (kind === 'clay') for (let j = 0; j < 8; j++) for (let i = 0; i < 4; i++) dash(3 + i * 18 + (j % 2) * 9, 4.5 + j * 9, 9);
+      else if (kind === 'soft') for (let j = 0; j < 6; j++) for (let i = 0; i < 2; i++) dash(2 + i * 36 + (j % 2) * 18, 6 + j * 12, 14);
+      else for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { const x = 6 + i * 14 + (j % 2) * 7, y = 6 + j * 18; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 3, y + 6); g.lineTo(x + 6, y); g.stroke(); }
+      p = this.ctx.createPattern(c, 'repeat'); p.setTransform(new DOMMatrix().scale(1 / d)); this.patterns.set(kind, p);
+      return p;
+    }
+    path(f, from = 0, to = this.width, step = this.width / 480) { const c = this.ctx; for (let x = from, first = true; ; x = Math.min(to, x + step)) { if (first) { c.moveTo(this.X(x), this.Y(f(x))); first = false; } else c.lineTo(this.X(x), this.Y(f(x))); if (x >= to) break; } }
+
+    // s: everything there is to show, see app.js
+    draw(s, t) {
+      const c = this.ctx, { w, h, k } = this;
+      c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const mix = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f)), rgb = (v) => `rgb(${v})`, grey = Math.min(1, s.rain * 1.6), sky = c.createLinearGradient(0, 0, 0, h * 0.8);
+      sky.addColorStop(0, rgb(mix([168, 202, 218], [94, 109, 121], grey))); sky.addColorStop(1, rgb(mix([233, 240, 236], [170, 180, 183], grey)));
+      c.fillStyle = sky; c.fillRect(0, 0, w, h);
+      if (s.shake) c.translate((Math.random() - 0.5) * s.shake, (Math.random() - 0.5) * s.shake);
+      const solid = s.slide ? s.slide.floor : s.top;
+      // layers, each painted from its top down
+      s.kinds.forEach((kind, i) => { const top = i ? (x) => Math.min(s.lineAt(i - 1, x), solid(x)) : solid; c.beginPath(); this.path(top); c.lineTo(w, h + 9); c.lineTo(0, h + 9); c.closePath(); c.fillStyle = this.pattern(kind); c.fill(); if (i) { c.beginPath(); this.path((x) => Math.min(s.lineAt(i - 1, x), solid(x))); c.strokeStyle = '#1f2a3055'; c.lineWidth = 1.2; c.stroke(); } });
+      // water in the ground
+      if (!s.slide) {
+        c.beginPath(); this.path(s.water); c.lineTo(w, h + 9); c.lineTo(0, h + 9); c.closePath(); c.fillStyle = '#1767a81f'; c.fill();
+        c.beginPath(); this.path(s.water); c.strokeStyle = '#1561a3'; c.lineWidth = 2; c.setLineDash([9, 5]); c.stroke(); c.setLineDash([]);
+        const wx = this.X(this.width * 0.9), wy = this.Y(s.water(this.width * 0.9)); c.fillStyle = '#1561a3'; c.beginPath(); c.moveTo(wx - 7, wy - 12); c.lineTo(wx + 7, wy - 12); c.lineTo(wx, wy - 1); c.fill();
+      }
+      const r = s.result;
+      if (r && !s.slide) {
+        const arc = (x) => r.c.cy - Math.sqrt(Math.max(0, r.c.r ** 2 - (x - r.c.cx) ** 2)), bad = r.F < 1;
+        c.beginPath(); this.path(arc, r.x1, r.x2, 0.15); for (let x = r.x2; x > r.x1; x -= 0.15) c.lineTo(this.X(x), this.Y(s.top(x))); c.closePath(); c.fillStyle = bad ? '#c8321f55' : r.F < 1.3 ? '#c8321f2e' : '#ffffff26'; c.fill();
+        if (s.slices) { c.strokeStyle = '#1f2a3088'; c.lineWidth = 1; for (const q of r.slices) { c.beginPath(); c.moveTo(this.X(q.x + q.b / 2), this.Y(s.top(q.x + q.b / 2))); c.lineTo(this.X(q.x + q.b / 2), this.Y(arc(Math.min(r.x2, q.x + q.b / 2)))); c.stroke(); }
+          for (let i = 1; i < r.slices.length; i += 3) { const q = r.slices[i], l = Math.min(3.4, q.W / 60) * k, x = this.X(q.x), y = this.Y(q.y); c.strokeStyle = c.fillStyle = '#1f2a30'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, y - l - 4); c.lineTo(x, y - 6); c.stroke(); c.beginPath(); c.moveTo(x - 3.5, y - 8); c.lineTo(x + 3.5, y - 8); c.lineTo(x, y - 1); c.fill(); if (q.u > 1) { const u = Math.min(2.6, q.u / 40) * k; c.strokeStyle = '#1561a3'; c.beginPath(); c.moveTo(x, y + 2); c.lineTo(x + q.sin * u, y + q.cos * u); c.stroke(); } } }
+        c.beginPath(); this.path(arc, r.x1, r.x2, 0.15); c.strokeStyle = '#fff'; c.lineWidth = 5.5; c.stroke(); c.strokeStyle = '#c8321f'; c.lineWidth = 3; c.stroke();
+      }
+      // surface
+      c.lineJoin = 'round'; c.beginPath(); this.path(solid);
+      c.strokeStyle = '#3d3a2c'; c.lineWidth = 2; c.stroke();
+      if (!s.slide) { c.beginPath(); this.path((x) => s.top(x) + 1.6 / k); c.strokeStyle = '#5d7f3a'; c.lineWidth = 4; c.stroke(); }
+      else for (const [a, b] of s.slide.kept) { c.beginPath(); this.path((x) => solid(x) + 1.6 / k, a, b); c.strokeStyle = '#5d7f3a'; c.lineWidth = 4; c.stroke(); }
+      if (s.drain) { const [[a, b], [e, f]] = s.drain; c.lineCap = 'round'; c.strokeStyle = '#1f2a30'; c.lineWidth = 7; c.beginPath(); c.moveTo(this.X(a), this.Y(b)); c.lineTo(this.X(e), this.Y(f)); c.stroke(); c.strokeStyle = '#cfe6f3'; c.lineWidth = 3.5; c.setLineDash([2, 7]); c.lineDashOffset = -(t * 14 * (e > a ? -1 : 1)) % 9; c.stroke(); c.setLineDash([]); }
+      if (s.slide) this.grains(s);
+      for (const o of s.things) this.thing(o);
+      if (s.rain > 0.01) {
+        c.strokeStyle = '#dce8ee'; c.globalAlpha = 0.55; c.lineWidth = 1.2; c.beginPath();
+        const n = Math.round(this.drops.length * Math.min(1, 0.15 + s.rain));
+        for (let i = 0; i < n; i++) { const d = this.drops[i], y = ((d.y + (s.still ? 0 : t * d.s * 1.5)) % 1) * h, x = ((d.x + (s.still ? 0 : t * 0.05)) % 1) * w, l = 10 + 12 * s.rain; if (this.h - y > s.top(x / k) * k) { c.moveTo(x, y); c.lineTo(x - l * 0.16, y + l); } }
+        c.stroke(); c.globalAlpha = 1;
+      }
+      // scale
+      c.fillStyle = '#1f2a30'; c.strokeStyle = '#1f2a30'; c.lineWidth = 1.5; const y0 = h - 16, x0 = 14; c.fillStyle = '#fffffcd9'; c.fillRect(x0 - 7, y0 - 18, 10 * k + 14, 28); c.beginPath(); c.moveTo(x0, y0 - 4); c.lineTo(x0, y0 + 3); c.lineTo(x0 + 10 * k, y0 + 3); c.lineTo(x0 + 10 * k, y0 - 4); c.stroke(); c.fillStyle = '#1f2a30'; c.font = `12px ${this.font}`; c.textAlign = 'center'; c.fillText('10 m', x0 + 5 * k, y0 - 3);
+      if (!s.slide) this.handles(s);
+    }
+    handles(s) {
+      const c = this.ctx, dot = ([x, y], r, fill, edge, on) => { c.beginPath(); c.arc(this.X(x), this.Y(y), on ? r + 3 : r, 0, 7); c.fillStyle = fill; c.fill(); c.lineWidth = 2; c.strokeStyle = edge; c.stroke(); };
+      for (const q of s.handles) { const on = s.held === q.id || s.near === q.id; if (q.what === 'ground') dot(q.at, 5.5, '#fff', '#1f2a30', on); else if (q.what === 'water') dot(q.at, 7, '#1561a3', '#fff', on); else if (q.what === 'line') dot(q.at, 7, '#f0c33c', '#1f2a30', on); else if (q.what === 'drain') dot(q.at, 6, '#cfe6f3', '#1f2a30', on); }
+      if (s.pencil) { c.beginPath(); c.arc(this.X(s.pencil[0]), this.Y(s.pencil[1]), 4, 0, 7); c.fillStyle = '#1f2a30'; c.fill(); }
+    }
+    grains({ slide, kinds }) {
+      const c = this.ctx, r = Math.max(1.6, 0.2 * this.k), { sim, shade } = slide;
+      for (let g = 0; g < kinds.length * 3 + 1; g++) {
+        const grass = g === kinds.length * 3, kind = kinds[Math.floor(g / 3)];
+        c.beginPath();
+        for (let i = 0; i < sim.n; i++) if (shade[i] === g) { const x = this.X(sim.x[i]), y = this.Y(sim.y[i]); c.moveTo(x + r, y); c.arc(x, y, r, 0, 6.3); }
+        if (grass) c.fillStyle = '#5d7f3a'; else { const [a, b] = SOIL[kind]; c.fillStyle = [a, `color-mix(in srgb, ${a} 82%, ${b})`, `color-mix(in srgb, ${a} 90%, white)`][g % 3]; }
+        c.fill();
+      }
+    }
+    // a building or a tree, standing on a point of the ground and leaning with it
+    thing({ what, x, y, lean, size, floors }) {
+      const c = this.ctx, k = this.k; c.save(); c.translate(this.X(x), this.Y(y)); c.rotate(-lean);
+      if (what === 'tree') { const u = size * k; c.fillStyle = '#5b4630'; c.fillRect(-0.08 * u, -0.9 * u, 0.16 * u, 0.95 * u); c.fillStyle = '#46662f'; for (const [a, b, r] of [[0, -1.6, 0.85], [-0.55, -1.2, 0.55], [0.55, -1.15, 0.55]]) { c.beginPath(); c.arc(a * u, b * u, r * u, 0, 7); c.fill(); } }
+      else {
+        const w = 8 * k, f = 2.5 * k, h = floors * f; c.fillStyle = '#4a5054'; c.fillRect(-w / 2 - 2, -3, w + 4, 0.5 * k + 3); c.fillStyle = '#f3efe4'; c.fillRect(-w / 2, -h, w, h); c.strokeStyle = '#1f2a30'; c.lineWidth = 1.5; c.strokeRect(-w / 2, -h, w, h); c.fillStyle = '#a03d2b'; c.fillRect(-w / 2 - 3, -h - 0.35 * k, w + 6, 0.4 * k);
+        c.fillStyle = '#50758a'; for (let i = 0; i < floors; i++) for (let j = 0; j < 4; j++) { if (i === 0 && j === 1) { c.fillStyle = '#6b4a2f'; c.fillRect(-w / 2 + w * 0.29, -f * 0.8, w * 0.12, f * 0.8); c.fillStyle = '#50758a'; } else c.fillRect(-w / 2 + w * (0.08 + j * 0.23), -h + (floors - 1 - i) * f + f * 0.26, w * 0.14, f * 0.42); }
+      }
+      c.restore();
+    }
+  }
+  root.View = View; root.View.TREES = TREES;
+})(window);
+
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id), { Core, Slide, View, Words } = window;
+  const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k in e) e[k] = v; else e.setAttribute(k, v); } e.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false)); return e; };
+  const WIDE = 60, HIGH = 36, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n, clone = (o) => JSON.parse(JSON.stringify(o));
+  const SOILS = { sand: [0, 33, 18], gravel: [0, 38, 20], silt: [5, 28, 18.5], clay: [15, 24, 20], soft: [20, 0, 17], rock: [60, 35, 23] };
+  const soil = (kind) => ({ kind, c: SOILS[kind][0], phi: SOILS[kind][1], gamma: SOILS[kind][2] });
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // ---- sites ----
+  const base = { ground: [], lines: [], soils: [], water: [3, 7], rain: 0, drain: null, floors: 0, house: 40, trees: true };
+  const EXAMPLES = {
+    cut: { ground: [[0, 7], [16, 7], [33, 19], [60, 20.5]], soils: [{ ...soil('silt'), c: 10 }, { ...soil('clay'), c: 13 }], lines: [[10, 12]], water: [5, 11], floors: 2, house: 36.5 },
+    weak: { ground: [[0, 8], [14, 8.4], [37, 18], [46, 19.5], [60, 20.5]], soils: [{ ...soil('silt'), c: 9 }, { ...soil('soft'), c: 28 }, soil('rock')], lines: [[7, 12.5], [4, 9]], water: [6, 11], floors: 1, house: 43 },
+    bank: { ground: [[0, 11], [17, 11], [25.5, 17], [34.5, 17], [43, 11], [60, 11]], soils: [{ ...soil('gravel'), c: 2 }, { ...soil('soft'), c: 30 }, soil('rock')], lines: [[11, 11], [3, 3]], water: [10, 10], floors: 0, house: 30, trees: false },
+    sand: { ground: [[0, 6], [13, 6], [30, 15], [47, 6], [60, 6]], soils: [soil('sand')], lines: [], water: [2, 2], floors: 0, house: 30, trees: false },
+  };
+  function read(raw) { // a site from a link, without trusting it
+    const r = raw && typeof raw === 'object' ? raw : {}, num = (v, a, b, d) => (Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d);
+    const ground = (Array.isArray(r.ground) ? r.ground : []).slice(0, 200).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([x, y]) => [clamp(x, 0, WIDE), clamp(y, 1, HIGH - 5)]).sort((a, b) => a[0] - b[0]);
+    if (ground.length < 2) return null;
+    ground[0][0] = 0; ground[ground.length - 1][0] = WIDE;
+    const soils = (Array.isArray(r.soils) ? r.soils : []).slice(0, 3).map((s) => { const kind = SOILS[s?.kind] ? s.kind : 'clay', d = SOILS[kind]; return { kind, c: num(s?.c, 0, 500, d[0]), phi: num(s?.phi, 0, 50, d[1]), gamma: num(s?.gamma, 10, 28, d[2]) }; });
+    if (!soils.length) soils.push(soil('clay'));
+    const lines = soils.slice(1).map((_, i) => [0, 1].map((k) => num(r.lines?.[i]?.[k], 0, HIGH - 5, 6 - i * 3)));
+    const d = r.drain, drain = Array.isArray(d) && d.length === 2 && d.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) ? d.map(([x, y]) => [clamp(x, 0, WIDE), clamp(y, 0, HIGH)]).sort((a, b) => a[0] - b[0]) : null;
+    return { ground, soils, lines, water: [0, 1].map((k) => num(r.water?.[k], 0, HIGH - 5, 3)), rain: num(r.rain, 0, 1, 0), drain, floors: Math.round(num(r.floors, 0, 8, 0)), house: num(r.house, 4, WIDE - 4, 40), trees: r.trees !== false, bare: Array.isArray(r.bare) ? [num(r.bare[0], 0, WIDE, 0), num(r.bare[1], 0, WIDE, 0)] : null };
+  }
+  const pack = (s) => btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unpack = (t) => { try { return read(JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g, '+').replace(/_/g, '/')))))); } catch { return null; } };
+
+  let site = unpack(location.hash.slice(1)) || read({ ...base, ...clone(EXAMPLES.cut) }), past = [];
+  let lang = null; try { lang = localStorage.getItem('derrumbe-lang'); } catch { /* fine */ }
+  if (!Words[lang]) lang = /^(es|ca|gl|eu)/i.test(navigator.language) ? 'es' : 'en';
+  const w = () => Words[lang], fmt = (v, n = 2) => (v > 9.95 ? '> 10' : v.toFixed(n).replace('.', lang === 'es' ? ',' : '.'));
+
+  // ---- analysis ----
+  const view = new View($('earth'), WIDE);
+  let sec = null, level = null, target = null, result = null, slide = null, before = null, waiting = 0, slices = false, auto = true, dirty = true, lastRun = 0;
+  const lineAt = (i, x) => { const [a, b] = site.lines[i]; return a + (b - a) * x / WIDE; };
+  const look = (a, x) => { const t = clamp(x / WIDE, 0, 1) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(t)); return a[i] + (a[i + 1] - a[i]) * (t - i); };
+  // Thin skins of loose soil are left out: they always slip first, and hide the slide that matters.
+  const skin = () => clamp((Math.max(...sec.g) - Math.min(...sec.g)) * 0.13, 0.5, 1.8);
+  function analyse(jump) {
+    sec = Core.section({ width: WIDE, ground: site.ground, soils: site.soils, lines: site.lines.map(([a, b]) => [[0, a], [WIDE, b]]), load: site.floors ? { x: site.house, width: 8, q: 12 * site.floors } : null });
+    if (site.drain) for (const p of site.drain) p[1] = round(Math.max(0.2, Math.min(p[1], look(sec.g, p[0]) - 0.1))); // the ground may have been drawn again
+    target = Core.water(sec, { left: site.water[0] + site.rain * 5, right: site.water[1] + site.rain * 5, rain: site.rain ** 1.5 * 0.42, drain: site.drain });
+    if (!level || jump) level = target.slice(); else for (let i = 0; i < level.length; i++) level[i] = Math.min(level[i], sec.g[i]);
+    sec.h = level; result = Core.weakest(sec, { minThick: skin() }); lastRun = performance.now(); dirty = false; gauge();
+  }
+  function gauge() {
+    const r = result, state = !r ? 'none' : r.F < 1 ? 'fall' : r.F < 1.15 ? 'edge' : r.F < 1.5 ? 'thin' : 'safe', most = r ? Math.max(r.drive, Math.min(r.hold, r.drive * 2)) : 1;
+    $('gauge').dataset.s = state; $('fvalue').textContent = r ? fmt(r.F) : '–'; $('fstate').textContent = r ? w().states[state] : w().none;
+    $('push').style.width = r ? `${r.drive / most * 100}%` : 0; $('hold').style.width = r ? `${Math.min(1, r.hold / most) * 100}%` : 0;
+    $('earth').setAttribute('aria-label', r ? w().canvas(fmt(r.F)) : w().none);
+  }
+
+  // ---- things standing on the ground ----
+  const groundAt = (x) => (slide ? slide.floor(x) : look(sec.g, x));
+  const steep = (x) => Math.atan((look(sec.g, x + 0.6) - look(sec.g, x - 0.6)) / 1.2);
+  const trees = () => (site.trees ? View.TREES.filter(([x]) => !(site.bare && x > site.bare[0] && x < site.bare[1]) && Math.abs(steep(x)) < 0.5 && !(site.floors && Math.abs(x - site.house) < 5.5)) : []);
+  function things() {
+    if (slide) return slide.things.map((o) => { const [a, b] = o.feet.map((f) => (f.grains ? f.grains.reduce((s, i) => [s[0] + slide.sim.x[i] / f.grains.length, s[1] + slide.sim.y[i] / f.grains.length], [f.dx, f.dy]) : f.at)); return { ...o, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, lean: Math.atan2(b[1] - a[1], b[0] - a[0]) }; });
+    const list = trees().map(([x, size]) => ({ what: 'tree', x, y: groundAt(x), lean: 0, size }));
+    if (site.floors) { const y = Math.max(groundAt(site.house - 4), groundAt(site.house), groundAt(site.house + 4)); list.push({ what: 'house', x: site.house, y: Math.min(y, groundAt(site.house) + 0.4), lean: 0, floors: site.floors }); }
+    return list;
+  }
+
+  // ---- the fall ----
+  function fall() {
+    const r = result, arc = (x) => r.c.cy - Math.sqrt(Math.max(0, r.c.r ** 2 - (x - r.c.cx) ** 2)), ground = sec.g.slice(), inside = (x) => x > r.x1 && x < r.x2;
+    const floor = (x) => (inside(x) ? Math.min(look(ground, x), arc(x)) : look(ground, x)), grains = [], shade = [], rnd = (n) => Math.floor(Math.random() * n), gap = 0.25;
+    for (let x = r.x1 + gap / 2; x < r.x2; x += gap) { const top = look(ground, x); for (let y = Math.max(0.6, arc(x) + gap * 0.4); y < top; y += gap) { let k = 0; while (k < site.soils.length - 1 && y < lineAt(k, x)) k++; grains.push({ x: x + (Math.random() - 0.5) * 0.05, y, kind: k }); shade.push(top - y < 0.32 ? site.soils.length * 3 : k * 3 + rnd(3)); } }
+    const wet = r.slices.reduce((s, q) => s + Math.min(1, q.u * q.b / q.W), 0) / r.slices.length; // water takes away friction
+    const kinds = site.soils.map((s) => ({ phi: Math.max(s.phi ? 7 : 3, Math.atan(Math.tan(s.phi * Math.PI / 180) * (1 - wet) * 0.82) * 180 / Math.PI), c: s.c * (s.phi ? 0.25 : 0.35) }));
+    const sim = new Slide({ width: WIDE, height: HIGH, floor, grains, kinds });
+    const foot = (x) => { const y = look(ground, x); if (!inside(x)) return { at: [x, y] }; const near = grains.map((g, i) => [(g.x - x) ** 2 + (g.y - y) ** 2, i]).sort((a, b) => a[0] - b[0]).slice(0, 7).map((n) => n[1]); if (!near.length) return { at: [x, y] }; const m = near.reduce((s, i) => [s[0] + grains[i].x / near.length, s[1] + grains[i].y / near.length], [0, 0]); return { grains: near, dx: x - m[0], dy: y - m[1] }; };
+    const list = things().map((o) => ({ ...o, feet: o.what === 'tree' ? [foot(o.x - 0.5), foot(o.x + 0.5)] : [foot(o.x - 3.6), foot(o.x + 3.6)] }));
+    before = clone(site); before.level = level.slice();
+    slide = { sim, shade, floor, things: list, kept: [[0, r.x1], [r.x2, WIDE]], F: r.F, area: grains.length * gap * gap, weight: r.slices.reduce((s, q) => s + q.W, 0) / 9.81, calm: 0, over: false, clock: 0, moved: list.some((o) => o.what === 'house' && o.feet.some((f) => f.grains)) };
+    panel();
+  }
+  function stepSlide(dt) {
+    if (slide.over) return;
+    if (still.matches) { while (slide.sim.time < 4 && slide.sim.n) slide.sim.step(); slide.over = true; } else {
+      slide.clock = Math.min(slide.sim.time + 0.05, slide.clock + dt); const t = performance.now();
+      while (slide.sim.time < slide.clock && performance.now() - t < 26) slide.sim.step();
+      slide.clock = Math.min(slide.clock, slide.sim.time + 0.02);
+      slide.calm = slide.sim.speed < 0.22 && slide.sim.time > 1.2 ? slide.calm + dt : 0;
+      if (slide.calm > 0.5 || slide.sim.time > 9) slide.over = true;
+    }
+    if (slide.over) { $('fellf').textContent = w().fell(fmt(slide.F)); $('fellhow').textContent = w().fellHow(Math.round(slide.area), Math.round(slide.weight)); $('fell').hidden = false; }
+  }
+  function goBack() { const b = before; slide = null; waiting = 0; $('fell').hidden = true; level = b.level; delete b.level; site = b; auto = false; dirty = true; panel(); }
+  function goOn() {
+    const s = slide.sim.surface(120), pts = []; for (let i = 0; i <= 120; i++) pts.push([i / 2, clamp(i > 0 && i < 120 ? (s[i - 1] + 2 * s[i] + s[i + 1]) / 4 : s[i], 1, HIGH - 5)]);
+    remember(before); if (slide.moved) site.floors = 0;
+    const touched = pts.map(([x, y]) => [x, y]).filter(([x, y]) => Math.abs(y - look(sec.g, x)) > 0.25).map(([x]) => x); if (touched.length) site.bare = [Math.min(site.bare?.[0] ?? 99, touched[0] - 0.8), Math.max(site.bare?.[1] ?? 0, touched[touched.length - 1] + 0.8)];
+    site.ground = Core.simplify(pts, 0.28).map(([x, y]) => [x, round(y)]); slide = null; waiting = 0; $('fell').hidden = true; dirty = true; analyse(true); saved(); panel();
+  }
+  const reset = () => { slide = null; waiting = 0; $('fell').hidden = true; };
+
+  // ---- changing things with the mouse ----
+  function remember(s = site) { const c = clone(s); delete c.level; past.push(c); if (past.length > 60) past.shift(); }
+  let hashTimer = 0; function saved() { clearTimeout(hashTimer); hashTimer = setTimeout(() => { try { history.replaceState(null, '', `#${pack(site)}`); } catch { /* a sandbox */ } }, 400); }
+  function undo() { if (!past.length || slide && !slide.over) return; reset(); site = past.pop(); level = null; analyse(true); saved(); panel(); }
+  let held = null, near = null, pencil = null, stroke = null;
+  function handles() {
+    const list = site.ground.map((at, i) => ({ id: `g${i}`, what: 'ground', i, at }));
+    site.lines.forEach((_, i) => [1.2, WIDE - 1.2].forEach((x, k) => { const y = lineAt(i, x); if (y < look(sec.g, x) - 0.2) list.push({ id: `l${i}${k}`, what: 'line', i, k, at: [x, y] }); }));
+    [3.2, WIDE - 3.2].forEach((x, k) => list.push({ id: `w${k}`, what: 'water', k, at: [x, look(level, x)] }));
+    if (site.drain) site.drain.forEach((at, k) => list.push({ id: `d${k}`, what: 'drain', k, at }));
+    return list;
+  }
+  function find(px, py, reach) {
+    let best = null, d0 = reach;
+    for (const q of handles()) { const d = Math.hypot(view.X(q.at[0]) - px, view.Y(q.at[1]) - py) - (q.what === 'ground' ? 0 : 3); if (d < d0) { d0 = d; best = q; } }
+    if (best) return best;
+    const [x, y] = view.world(px, py), g = look(sec.g, site.house);
+    return site.floors && Math.abs(x - site.house) < 4.2 && y > g - 0.5 && y < g + site.floors * 2.5 + 0.6 ? { id: 'house', what: 'house', off: x - site.house } : null;
+  }
+  const spot = (e) => { const b = $('earth').getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  $('earth').addEventListener('pointerdown', (e) => {
+    if (e.button || slide) return;
+    const [px, py] = spot(e); held = find(px, py, e.pointerType === 'mouse' ? 13 : 24);
+    remember(); $('earth').setPointerCapture(e.pointerId); waiting = 0;
+    if (!held) { const [x, y] = view.world(px, py); stroke = { h: Float64Array.from({ length: 241 }, (_, i) => Core.heightAt(site.ground, i / 4)), last: [x, clamp(y, 1, HIGH - 5)], done: false, from: [px, py] }; pencil = stroke.last; }
+  });
+  $('earth').addEventListener('pointermove', (e) => {
+    const [px, py] = spot(e), [x0, y0] = view.world(px, py), x = clamp(x0, 0, WIDE), y = clamp(y0, 1, HIGH - 5);
+    if (slide) { near = null; $('earth').style.cursor = 'default'; return; }
+    if (held) {
+      if (held.what === 'ground') { const p = site.ground, i = held.i, end = i === 0 || i === p.length - 1; p[i] = [end ? p[i][0] : round(clamp(x, p[i - 1][0] + 0.3, p[i + 1][0] - 0.3)), round(y)]; }
+      else if (held.what === 'line') { const q = site.lines[held.i], up = held.i ? site.lines[held.i - 1][held.k] : HIGH, down = site.lines[held.i + 1]?.[held.k] ?? 0; q[held.k] = round(clamp(y0, down, up)); }
+      else if (held.what === 'water') { site.water[held.k] = round(clamp(y0 - site.rain * 5, 0, HIGH - 5)); level = null; }
+      else if (held.what === 'drain') { const d = site.drain; d[held.k] = [round(held.k ? clamp(x, d[0][0] + 1, WIDE) : clamp(x, 0, d[1][0] - 1)), round(clamp(y0, 0.2, look(sec.g, x)))]; }
+      else site.house = round(clamp(x - held.off, 4, WIDE - 4), 1);
+      dirty = true;
+    } else if (stroke) {
+      if (!stroke.done && Math.hypot(px - stroke.from[0], py - stroke.from[1]) < 5) return;
+      stroke.done = true; const [a, b] = stroke.last, lo = Math.min(a, x), hi = Math.max(a, x);
+      for (let i = Math.max(0, Math.round(lo * 4)); i <= Math.min(240, Math.round(hi * 4)); i++) stroke.h[i] = hi - lo < 0.01 ? y : b + (y - b) * clamp((i / 4 - a) / (x - a), 0, 1);
+      stroke.last = pencil = [x, y]; site.ground = Core.simplify(Array.from(stroke.h, (v, i) => [i / 4, v]), 0.02); dirty = true;
+    } else { const q = find(px, py, 13); near = q?.id || null; $('earth').style.cursor = q ? (q.what === 'house' ? 'ew-resize' : q.what === 'line' || q.what === 'water' ? 'ns-resize' : 'grab') : 'crosshair'; }
+  });
+  const drop = () => {
+    if (!held && !stroke) return;
+    if (stroke?.done) site.ground = Core.simplify(site.ground, 0.16).map(([x, y]) => [round(x), round(y)]);
+    if (stroke && !stroke.done) past.pop(); else if (JSON.stringify(past[past.length - 1]) === JSON.stringify(site)) past.pop(); else saved();
+    held = stroke = pencil = null; dirty = true; undoState();
+  };
+  $('earth').addEventListener('pointerup', drop); $('earth').addEventListener('pointercancel', drop);
+  $('earth').addEventListener('dblclick', (e) => { if (slide) return; const q = find(...spot(e), 13); if (q?.what === 'ground' && q.i > 0 && q.i < site.ground.length - 1 && site.ground.length > 2) { remember(); site.ground.splice(q.i, 1); near = null; dirty = true; saved(); undoState(); } });
+  addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/INPUT|SELECT/.test(document.activeElement?.tagName)) { e.preventDefault(); undo(); } });
+
+  // ---- the panel ----
+  const undoState = () => { const b = $('undo'); if (b) b.disabled = !past.length; };
+  function change(f, redraw) { remember(); if (slide) reset(); f(); dirty = true; saved(); if (redraw) panel(); else undoState(); }
+  function load(s) { remember(); reset(); site = read({ ...base, ...clone(s) }); level = null; auto = true; analyse(true); saved(); panel(); }
+  const RAIN = [0, 0.12, 0.3, 0.55, 1];
+  function range(id, name, value, max, say, f) { let first = true; const out = el('output', { htmlFor: id }, say(value)); return el('div', { className: 'slide' }, el('label', { htmlFor: id }, name), out, el('input', { id, type: 'range', min: 0, max, step: 1, value, oninput: (e) => { if (first) { remember(); first = false; } if (slide) { reset(); } out.textContent = say(+e.target.value); f(+e.target.value); dirty = true; saved(); undoState(); }, onchange: () => { first = true; } })); }
+  function number(name, id, value, min, max, step, f) { return el('label', { className: 'up' }, name, el('input', { id, type: 'number', min, max, step, value, onchange: (e) => { const v = e.target.value === '' ? value : clamp(+e.target.value, min, max); e.target.value = v; f(v); } })); }
+  let own = [12, 45];
+  function panel() {
+    const t = w(), focus = document.activeElement?.id, top = $('side').scrollTop;
+    document.documentElement.lang = lang;
+    $('way').textContent = matchMedia('(pointer: coarse)').matches ? t.wayTouch : t.way; $('gname').textContent = t.F; $('lpush').textContent = t.push; $('lhold').textContent = t.hold; $('back').textContent = t.back; $('go').textContent = t.go;
+    $('side').replaceChildren(
+      el('h2', {}, t.change),
+      range('rain', t.rain, RAIN.reduce((b, v, i) => (Math.abs(v - site.rain) < Math.abs(RAIN[b] - site.rain) ? i : b), 0), 4, (v) => t.rains[v], (v) => { site.rain = RAIN[v]; }),
+      range('floors', t.building, site.floors, 8, t.floors, (v) => { site.floors = v; }),
+      el('label', { className: 'check' }, el('input', { id: 'drain', type: 'checkbox', checked: !!site.drain, onchange: (e) => change(() => { site.drain = e.target.checked ? newDrain() : null; }) }), t.drain),
+      el('h2', {}, t.try), el('div', { className: 'tries' }, Object.keys(EXAMPLES).map((k) => el('button', { onclick: () => load(EXAMPLES[k]) }, t.examples[k]))),
+      el('div', { className: 'own' }, number(t.height, 'ownh', own[0], 2, 22, 0.5, (v) => { own[0] = v; }), number(t.angle, 'owna', own[1], 10, 85, 1, (v) => { own[1] = v; }), el('button', { 'aria-label': `${t.own}: ${t.draw}`, onclick: () => { const [H, a] = own, L = H / Math.tan(a * Math.PI / 180), y = clamp(28 - H, 3, 8), x = clamp(30 - L / 2, 1, 22); load({ ground: x + L < WIDE - 1 ? [[0, y], [x, y], [x + L, y + H], [WIDE, y + H]] : [[0, y], [x, y], [WIDE, y + (WIDE - x) * Math.tan(a * Math.PI / 180)]], soils: [clone(site.soils[0])], lines: [], water: [0, 0], trees: false }); } }, t.draw)),
+      el('h2', {}, t.ground),
+      ...site.soils.map((s, i) => { const chip = el('span', { className: 'chip', 'aria-hidden': 'true' }); chip.style.background = `url(${swatch(s.kind)})`; return el('div', { className: 'soil' },
+        el('div', { className: 'head' }, chip, el('label', { className: 'up' }, t.layer(i, site.soils.length), el('select', { id: `kind${i}`, onchange: (e) => change(() => { site.soils[i] = soil(e.target.value); }, true) }, Object.keys(SOILS).map((k) => el('option', { value: k, selected: k === s.kind }, t.soils[k]))))),
+        el('div', { className: 'three' }, number(t.c, `c${i}`, s.c, 0, 500, 1, (v) => change(() => { s.c = v; })), number(t.phi, `phi${i}`, s.phi, 0, 50, 1, (v) => change(() => { s.phi = v; })), number(t.gamma, `gamma${i}`, s.gamma, 10, 28, 0.5, (v) => change(() => { s.gamma = v; }))),
+        i ? el('button', { className: 'link', onclick: () => change(() => { site.soils.splice(i, 1); site.lines.splice(i - 1, 1); }, true) }, t.removeLayer) : null); }),
+      site.soils.length < 3 ? el('button', { onclick: () => change(() => { const l = site.lines[site.lines.length - 1]; site.lines.push(l ? l.map((v) => round(v * 0.5)) : [0, WIDE].map((x) => round(Core.heightAt(site.ground, x) * 0.5))); site.soils.push(soil(['clay', 'rock', 'soft'].find((k) => !site.soils.some((s) => s.kind === k)))); }, true) }, t.addLayer) : '',
+      el('label', { className: 'check', style: 'margin-top:22px' }, el('input', { id: 'show', type: 'checkbox', checked: slices, onchange: (e) => { slices = e.target.checked; } }), t.show),
+      el('label', { className: 'check' }, el('input', { id: 'auto', type: 'checkbox', checked: auto, onchange: (e) => { auto = e.target.checked; waiting = 0; } }), t.auto),
+      el('div', { className: 'row', style: 'margin-top:8px' }, el('button', { id: 'undo', disabled: !past.length, onclick: undo }, t.undo), el('button', { onclick: share }, t.share), el('button', { id: 'lang', lang: lang === 'es' ? 'en' : 'es', onclick: () => { lang = lang === 'es' ? 'en' : 'es'; try { localStorage.setItem('derrumbe-lang', lang); } catch { /* fine */ } panel(); gauge(); } }, t.lang)),
+      el('p', { className: 'note', style: 'margin-top:16px' }, t.hint), el('p', { className: 'note' }, t.method), el('p', { className: 'note strong' }, t.warn));
+    $('side').scrollTop = top; if (focus) $(focus)?.focus({ preventScroll: true });
+  }
+  const swatches = {}; function swatch(kind) { if (swatches[kind]) return swatches[kind]; const c = document.createElement('canvas'); c.width = c.height = 72; const g = c.getContext('2d'); g.fillStyle = view.pattern(kind); g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, 72, 72); return (swatches[kind] = c.toDataURL()); }
+  // a drain from the foot of the slope that is most at risk into the hill, as far as there is hill
+  function newDrain() {
+    const g = (x) => look(sec.g, x); let a = 0, b = WIDE;
+    if (result && result.F < 5) { a = result.x1; b = result.x2; } else { let most = 0; for (let x = 0; x + 8 <= WIDE; x += 0.5) { const r = Math.abs(g(x + 8) - g(x)); if (r > most) { most = r; a = x; b = x + 8; } } }
+    const up = g(b) > g(a) ? 1 : -1, x = clamp((up > 0 ? a : b) + up * 2, 1, WIDE - 1), y = g(x) - 0.15;
+    let end = x + up; while (Math.abs(end - x) < 22 && end + up > 0 && end + up < WIDE && g(end + up) > y + 0.06 * Math.abs(end + up - x) + 0.4) end += up;
+    return [[round(x), round(y)], [round(end), round(y + 0.06 * Math.abs(end - x))]].sort((p, q) => p[0] - q[0]);
+  }
+  function toast(m) { $('toast').textContent = m; $('toast').className = 'on'; setTimeout(() => { $('toast').className = ''; }, 3500); }
+  async function share() { clearTimeout(hashTimer); try { history.replaceState(null, '', `#${pack(site)}`); } catch { /* a sandbox */ } try { await navigator.clipboard.writeText(location.href); toast(w().copied); } catch { toast(w().notCopied); } }
+  $('back').onclick = goBack; $('go').onclick = goOn;
+
+  // ---- time ----
+  let last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (slide) stepSlide(dt);
+    else {
+      let moving = false;
+      if (level && target && !dirty) { const k = 1 - Math.exp(-dt / 1.6); let far = 0; for (let i = 0; i < level.length; i++) { const d = target[i] - level[i]; if (Math.abs(d) > far) far = Math.abs(d); level[i] += d * k; } moving = far > 0.02; }
+      if (dirty) analyse(!level); else if (moving && now - lastRun > 90) { result = Core.weakest(sec, { minThick: skin() }); lastRun = now; gauge(); }
+      const busy = held || stroke;
+      if (result && result.F < 1 && auto && !busy && !moving) { waiting += dt; if (waiting > 0.7) { waiting = 0; fall(); } } else if (result && result.F < 0.97 && auto && !busy) { waiting += dt; if (waiting > 0.9) { waiting = 0; fall(); } } else waiting = 0;
+    }
+    $('stage').classList.toggle('grey', site.rain > 0.25);
+    view.draw({ rain: site.rain, still: still.matches, top: (x) => look(sec.g, x), kinds: site.soils.map((s) => s.kind), lineAt, water: (x) => look(level, x), result, slices, drain: site.drain, slide, things: things(), handles: slide ? [] : handles(), held: held?.id, near, pencil, shake: slide && !slide.over && slide.sim.time < 1.2 && !still.matches ? 5 * (1.2 - slide.sim.time) : 0 }, now / 1000);
+  }
+  function resize() { const b = $('stage').getBoundingClientRect(); view.resize(b.width, b.height, Math.min(2, devicePixelRatio || 1)); }
+  view.font = getComputedStyle(document.body).fontFamily;
+  new ResizeObserver(resize).observe($('stage')); resize(); analyse(true); panel(); requestAnimationFrame(frame);
+  addEventListener('hashchange', () => { const s = unpack(location.hash.slice(1)); if (s && JSON.stringify(s) !== JSON.stringify(site)) load(s); });
+  window.derrumbe = { view, get site() { return site; }, get result() { return result; }, get slide() { return slide; }, load, EXAMPLES };
+})();
+</script>
+</body>
+</html>
