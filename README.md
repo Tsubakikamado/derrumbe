@@ -31,8 +31,8 @@ Results against published ones. `node --test` checks these, and six more slopes 
 | Case | Published | Derrumbe |
 |---|---|---|
 | ACADS 1(a), simple slope | 0.987 | 0.985 |
-| ACADS 1(c), three soils | 1.405 | 1.405 |
-| Taylor, undrained clay, 60° | 0.873 | 0.874 |
+| ACADS 1(c), three soils | 1.405 | 1.393 |
+| Taylor, undrained clay, 60° | 0.873 | 0.864 |
 | Taylor, undrained clay, 75° | 0.761 | 0.760 |
 
 What it leaves out:
